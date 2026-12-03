@@ -15,3 +15,9 @@ A dataframe of scores and orthogonal component.
 \description{
 Function to create the scores data dataframe of OPLS-DA.
 }
+\examples{
+data(scaurine)
+attach(sacurine)
+w = opls(dataMatrix,sampleMetadata[,'gender'],predI=1,orthoI=1)
+create_opls_score_data(w)
+}

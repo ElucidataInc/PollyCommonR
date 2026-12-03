@@ -11,18 +11,23 @@ filter_metadata_by_cohorts(
 )
 }
 \arguments{
+\item{metadata}{A dataframe with samples to cohort mapping.}
+
 \item{condition}{A metadata column where cohorts are present.}
 
-\item{selected_cohorts}{A vector of cohorts}
-
-\item{metadata_df}{A dataframe with samples to cohort mapping.}
+\item{selected_cohorts}{A vector of cohorts to filter by. At least 2 are
+required (ANOVA needs at least 2 groups to compare). If fewer than 2 are
+selected, or fewer than 2 selected cohorts are found in the data, returns
+metadata with zero rows and shows a warning notification.}
 }
 \value{
-A dataframe of filtered metadata.
+A dataframe of filtered metadata. Returns zero rows if fewer than
+  2 cohorts are selected or fewer than 2 of the selected cohorts are found
+  in the data.
 }
 \description{
-performs pca on the sample raw matrix
+Filters metadata to only the selected cohorts.
 }
 \examples{
-filter_metadata_by_cohorts(metadata_df, 'Cohort', c("Cohort1, Cohort2"))
+filter_metadata_by_cohorts(metadata_df, 'Cohort', c("Cohort1", "Cohort2"))
 }

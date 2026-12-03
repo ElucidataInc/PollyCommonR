@@ -4,7 +4,7 @@
 #' 
 #' @param opl The "opls" object (ropls library) with typeC = 'OPLS-DA' for which scores are required.
 #' @return A dataframe of scores and orthogonal component.
-#' @example 
+#' @examples
 #' data(scaurine)
 #' attach(sacurine)
 #' w = opls(dataMatrix,sampleMetadata[,'gender'],predI=1,orthoI=1)
