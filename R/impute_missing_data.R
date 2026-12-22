@@ -87,10 +87,18 @@ impute_missing_data <- function(sample_raw_mat = NULL, method = NULL){
     }))
   }
   else if(identical(method, "feature_knn")){
-    sample_raw_mat <- impute::impute.knn((sample_raw_mat))$data
+    # Neighbours are the other features (rows)
+    k <- knn_k_for_imputation(n_candidates = nrow(sample_raw_mat), method = method)
+    if (!identical(k, NULL)) {
+      sample_raw_mat <- impute::impute.knn(sample_raw_mat, k = k)$data
+    }
   }
   else if(identical(method, "sample_knn")){
-    sample_raw_mat <- t(impute::impute.knn(t(sample_raw_mat))$data)
+    # Neighbours are the other samples (columns)
+    k <- knn_k_for_imputation(n_candidates = ncol(sample_raw_mat), method = method)
+    if (!identical(k, NULL)) {
+      sample_raw_mat <- t(impute::impute.knn(t(sample_raw_mat), k = k)$data)
+    }
   }
   else if(method %in% c("bpca", "ppca", "svdImpute")){
     sample_raw_mat <- t(pcaMethods::pca(t(sample_raw_mat), nPcs =5, method = method, center=T)@completeObs)
@@ -103,4 +111,43 @@ impute_missing_data <- function(sample_raw_mat = NULL, method = NULL){
   message("Impute Missing Data Completed...")
   
   return (sample_raw_mat)  
+}
+
+#' knn_k_for_imputation
+#'
+#' Choose k for impute::impute.knn so it never exceeds the number of available
+#' neighbours. impute.knn defaults to k = 10; with fewer than 10 neighbours
+#' (e.g. 6 samples -> 5 neighbours) it returns values outside the observed range.
+#' Signals an "imputation_note" warning when k is reduced or KNN is skipped, so
+#' callers (e.g. the Shiny app) can show it to the user.
+knn_k_for_imputation <- function(n_candidates, method, default_k = 10){
+  unit <- if (identical(method, "sample_knn")) "samples" else "features"
+  k <- min(default_k, n_candidates - 1)
+
+  if (k < 1) {
+    signal_imputation_note(sprintf(
+      "KNN imputation (%s) skipped: it needs at least 2 %s but found %d. Missing values were left as they are.",
+      method, unit, n_candidates))
+    return(NULL)
+  }
+  if (k < default_k) {
+    signal_imputation_note(sprintf(
+      "KNN imputation (%s): by default %d nearest neighbours (k = %d) are used, but the data has only %d %s (fewer than %d neighbours available), so %d nearest neighbours (k = %d) were used instead.",
+      method, default_k, default_k, n_candidates, unit, default_k, k, k))
+  }
+  return(k)
+}
+
+#' signal_imputation_note
+#'
+#' Log a message and signal it as a warning of class "imputation_note".
+#' Callers can catch that class to show it in a UI; otherwise it prints as a
+#' normal warning.
+#'
+#' @param msg The message text
+#' @keywords internal
+signal_imputation_note <- function(msg){
+  message(msg)
+  warning(structure(class = c("imputation_note", "warning", "condition"),
+                    list(message = msg, call = NULL)))
 }
