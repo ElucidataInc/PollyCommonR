@@ -12,25 +12,48 @@
 #'  is FALSE for consistency with S, but in general scaling is advisable. 
 #'  Alternatively, a vector of length equal the number of columns of x can 
 #'  be supplied. The value is passed to scale (base function).
-#' @return A list of loadings and pc values
+#' @param tol Relative tolerance for treating a feature as constant: a feature is
+#'  dropped when its standard deviation is <= tol * its largest absolute value.
+#' @return A list of loadings and pc values, or NULL if fewer than 2 usable features remain
 #' @examples
 #' compute_pca(sample_raw_mat, num = 1000, center = TRUE, scale = TRUE)
 #' @import stats
 #' @export
-compute_pca <- function(sample_raw_mat = NULL, num = NULL, center = TRUE, scale = TRUE) {
+compute_pca <- function(sample_raw_mat = NULL, num = NULL, center = TRUE, scale = TRUE,
+                        tol = sqrt(.Machine$double.eps)) {
   message("Compute PCA Started...")
   require(stats)
 
   mat <- data.matrix(sample_raw_mat)
 
-  variancerow <- matrixStats::rowVars(mat, na.rm = FALSE)
-  mat <- mat[!(variancerow == 0), , drop = FALSE]
+  # PCA needs at least 2 samples (columns); with 0 or 1 the SD test below has
+  # nothing to measure and prcomp would fail with a misleading "cannot rescale" error.
+  if (ncol(mat) < 2) {
+    warning("Fewer than 2 samples; PCA not computed")
+    return(NULL)
+  }
 
-  na_mask <- matrixStats::rowAnyNAs(mat)
-  mat <- mat[!na_mask, , drop = FALSE]
+  # Drop features with missing or infinite values first, so the SD test below
+  # sees exactly the values prcomp would.
+  mat <- mat[rowSums(!is.finite(mat)) == 0, , drop = FALSE]
 
-  if (nrow(mat) == 0) {
-    warning("Not a valid matrix, have NANs or infs in the matrix")
+  # Drop constant / near-constant features using the same SD prcomp uses when
+  # scaling (centre, then sqrt(sum(x^2) / (n - 1))), with a relative tolerance
+  if (nrow(mat) > 0) {
+    feature_sd <- apply(mat, 1, function(x) {
+      x <- x - mean(x)
+      sqrt(sum(x^2) / max(1, length(x) - 1))
+    })
+    feature_max <- apply(abs(mat), 1, max)
+    keep <- feature_sd > tol * feature_max
+    if (any(!keep)) {
+      message("compute_pca: dropped ", sum(!keep), " constant or near-constant feature(s)")
+    }
+    mat <- mat[keep, , drop = FALSE]
+  }
+
+  if (nrow(mat) < 2) {
+    warning("Fewer than 2 usable features after removing constant, missing and infinite values; PCA not computed")
     return(NULL)
   }
 
